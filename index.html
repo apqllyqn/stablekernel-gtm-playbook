@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stable Kernel Master GTM Playbook</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #0f172a;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --gray-50: #f8fafc;
+            --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0;
+            --gray-600: #475569;
+            --gray-900: #0f172a;
+        }
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; line-height: 1.6; color: var(--gray-900); background: var(--gray-100); }
+        .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+        .hero { background: linear-gradient(135deg, var(--primary) 0%, #1e3a5f 100%); color: white; padding: 50px 40px; text-align: center; }
+        .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 8px; }
+        .hero .subtitle { font-size: 1.1rem; opacity: 0.9; }
+        .stats-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; padding: 20px; background: white; margin: -25px 20px 20px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .stat { text-align: center; }
+        .stat .num { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+        .stat .label { font-size: 0.75rem; color: var(--gray-600); }
+        .tier-section { background: white; border-radius: 12px; margin-bottom: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .tier-header { padding: 16px 24px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .tier-header:hover { background: var(--gray-50); }
+        .tier-header h2 { font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+        .tier-badge { padding: 3px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; }
+        .tier-s .tier-badge { background: #fef3c7; color: #92400e; }
+        .tier-a .tier-badge { background: #dbeafe; color: #1e40af; }
+        .tier-b .tier-badge { background: #d1fae5; color: #065f46; }
+        .tier-header .arrow { font-size: 1rem; color: var(--gray-600); transition: transform 0.3s; }
+        .tier-section.open .arrow { transform: rotate(180deg); }
+        .tier-content { display: none; border-top: 1px solid var(--gray-200); }
+        .tier-section.open .tier-content { display: block; }
+        .play-card { border-bottom: 1px solid var(--gray-100); }
+        .play-card:last-child { border-bottom: none; }
+        .play-summary { padding: 12px 24px; display: grid; grid-template-columns: 36px 1fr auto auto; gap: 12px; align-items: center; cursor: pointer; transition: background 0.2s; }
+        .play-summary:hover { background: var(--gray-50); }
+        .play-rank { width: 32px; height: 32px; border-radius: 50%; background: var(--gray-100); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; color: var(--gray-600); }
+        .tier-s .play-rank { background: #fef3c7; color: #92400e; }
+        .tier-a .play-rank { background: #dbeafe; color: #1e40af; }
+        .tier-b .play-rank { background: #d1fae5; color: #065f46; }
+        .play-info h3 { font-size: 0.95rem; margin-bottom: 2px; }
+        .play-info .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+        .tag { padding: 1px 6px; border-radius: 3px; font-size: 0.65rem; font-weight: 600; text-transform: uppercase; }
+        .tag-signal { background: #ede9fe; color: #5b21b6; }
+        .tag-qsr { background: #ffedd5; color: #9a3412; }
+        .tag-pe { background: #fef3c7; color: #92400e; }
+        .tag-timing { background: #dbeafe; color: #1e40af; }
+        .tag-rescue { background: #fee2e2; color: #991b1b; }
+        .tag-channel { background: #cffafe; color: #0e7490; }
+        .tag-relationship { background: #fce7f3; color: #9d174d; }
+        .play-score { display: flex; align-items: center; gap: 6px; }
+        .score-bar { width: 80px; height: 6px; background: var(--gray-200); border-radius: 3px; overflow: hidden; }
+        .score-fill { height: 100%; border-radius: 3px; }
+        .score-fill.high { background: var(--success); }
+        .score-fill.med { background: var(--warning); }
+        .score-num { font-weight: 700; font-size: 0.85rem; min-width: 28px; text-align: right; }
+        .play-expand { width: 24px; height: 24px; border-radius: 50%; background: var(--gray-100); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: var(--gray-600); }
+        .play-card.open .play-expand { background: var(--accent); color: white; transform: rotate(180deg); }
+        .play-details { display: none; padding: 16px 24px 20px 72px; background: var(--gray-50); }
+        .play-card.open .play-details { display: block; }
+        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .detail-box { background: white; padding: 12px; border-radius: 8px; border: 1px solid var(--gray-200); }
+        .detail-box h4 { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); margin-bottom: 6px; }
+        .detail-box p, .detail-box ul { font-size: 0.85rem; color: var(--gray-600); }
+        .detail-box ul { margin-left: 14px; }
+        .detail-box li { margin-bottom: 3px; }
+        .email-box { background: var(--primary); color: #e2e8f0; padding: 16px; border-radius: 8px; font-family: 'Monaco', monospace; font-size: 0.8rem; line-height: 1.7; margin: 12px 0; position: relative; }
+        .email-box::before { content: 'EMAIL'; position: absolute; top: -8px; left: 10px; background: var(--accent); color: white; padding: 2px 8px; border-radius: 3px; font-size: 0.6rem; font-weight: 600; font-family: 'Inter', sans-serif; }
+        .email-box var { color: #fbbf24; font-style: normal; }
+        .tools-list { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 12px; }
+        .tool-tag { background: var(--gray-200); color: var(--gray-600); padding: 3px 8px; border-radius: 12px; font-size: 0.7rem; font-weight: 500; }
+        .warning-box { background: #fef2f2; border-left: 3px solid var(--danger); padding: 10px 12px; border-radius: 0 6px 6px 0; margin: 10px 0; font-size: 0.8rem; color: #991b1b; }
+        .intro-brief { background: white; border-radius: 12px; padding: 28px 32px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .intro-brief h2 { font-size: 1.2rem; margin-bottom: 16px; color: var(--primary); }
+        .intro-brief p { font-size: 0.9rem; color: var(--gray-600); margin-bottom: 12px; line-height: 1.7; }
+        .intro-brief ul { margin: 16px 0; padding-left: 20px; }
+        .intro-brief li { font-size: 0.9rem; color: var(--gray-600); margin-bottom: 8px; }
+        .intro-brief strong { color: var(--gray-900); }
+        .intro-brief .highlight { background: #fef3c7; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+        @media (max-width: 768px) {
+            .play-summary { grid-template-columns: 32px 1fr auto; }
+            .play-score { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="hero">
+    <h1>Stable Kernel Master GTM Playbook</h1>
+    <p class="subtitle">35 Executable Plays - Tiered, Scored, Ready to Run</p>
+</div>
+<div class="container">
+<div class="stats-bar">
+    <div class="stat"><div class="num">35</div><div class="label">Total Plays</div></div>
+    <div class="stat"><div class="num">12</div><div class="label">S-Tier</div></div>
+    <div class="stat"><div class="num">14</div><div class="label">A-Tier</div></div>
+    <div class="stat"><div class="num">9</div><div class="label">B-Tier</div></div>
+</div>
+
+<div class="intro-brief">
+    <h2>Team Brief</h2>
+    <p>Here's what I've put together. 35 plays total. I went through and cut anything that didn't have a real data source or a clear way to actually execute it.</p>
+
+    <p><strong>Tiers:</strong></p>
+    <ul>
+        <li><span class="highlight">S-Tier</span> — Start here. These have the clearest signals and the data is accessible.</li>
+        <li><span class="highlight">A-Tier</span> — Strong plays. A bit more effort or tighter timing windows.</li>
+        <li><span class="highlight">B-Tier</span> — Situational. Use when the opportunity comes up. Some of these are longer-term relationship plays.</li>
+    </ul>
+
+    <p><strong>The idea:</strong> Every play is tied to something that actually happened—a PE acquisition, a bad earnings call, an app rating drop, a new CTO hire. We're reaching out when they're already dealing with the problem, not cold.</p>
+
+    <p><strong>Data sources:</strong> PitchBook, LinkedIn Sales Nav, QSR Magazine, SEC filings, App Annie, BuiltWith. If a play has limited data access, there's a warning in the play.</p>
+
+    <p>Click any play to expand. You'll see the signal, who to target, where to get the data, and an email template you can customize.</p>
+</div>
+
+<!-- S-TIER -->
+<div class="tier-section tier-s open">
+<div class="tier-header" onclick="toggleTier(this)">
+    <h2><span class="tier-badge">S-TIER</span> Must-Run Plays (Score 43+)</h2>
+    <span class="arrow">▼</span>
+</div>
+<div class="tier-content">
+
+<!-- S1 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">1</div>
+    <div class="play-info">
+        <h3>Third-Party Delivery Escape</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:96%"></div></div>
+        <span class="score-num">48</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>QSR with high DoorDash/Uber visibility but weak direct ordering. Check if website redirects to third parties. NYC just lifted caps from 23% to 43%.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p><strong>Primary:</strong> CFO (margin story)<br><strong>Secondary:</strong> CTO, VP Digital</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Brand website audit, DoorDash/Uber Eats search, earnings call transcripts mentioning "third-party dependency"</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Universal QSR pain. 30% commission = brutal margin hit. Premier QSR case study: 400% online order increase, $229M value.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—what % of <var>{{company}}</var>'s delivery comes through your own channels vs. DoorDash/Uber?<br><br>At 30% commission, a $15 order nets ~$10.50. On your platform, you keep it all.<br><br>We helped a QSR client shift from 80% third-party to 60% direct in 12 months. Result: 400% increase in online orders.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Website audit</span>
+        <span class="tool-tag">Earnings transcripts</span>
+        <span class="tool-tag">Clay</span>
+    </div>
+</div>
+</div>
+
+<!-- S2 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">2</div>
+    <div class="play-info">
+        <h3>Roark Portfolio Systematic</h3>
+        <div class="tags"><span class="tag tag-pe">PE</span><span class="tag tag-qsr">QSR</span><span class="tag tag-channel">Channel</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:94%"></div></div>
+        <span class="score-num">47</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Company in Roark portfolio. 21 chains: Subway, Dunkin', Arby's, Buffalo Wild Wings, Jimmy John's, Sonic, Dave's Hot Chicken, etc. $52.2B system sales.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p><strong>Track 1:</strong> Roark operating partners<br><strong>Track 2:</strong> CTOs at portfolio brands</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>roarkcapital.com/portfolio (public list), PitchBook for new acquisitions, LinkedIn for operating partners</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>One relationship = 21 potential logos. Force multiplier. Dave's Hot Chicken just closed June 2025.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—working on something specific for Roark portfolio companies.<br><br>Roark's playbook pushes hard on tech efficiency. The pressure to show ROI is intense—21 brands, $52B in sales to optimize.<br><br>We deliver metrics PE owners care about—not "transformation" but 400% online order increases.<br><br>Worth a conversation about what Roark is asking for that's hard to deliver?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">roarkcapital.com</span>
+        <span class="tool-tag">PitchBook</span>
+        <span class="tool-tag">LinkedIn</span>
+    </div>
+</div>
+</div>
+
+<!-- S3 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">3</div>
+    <div class="play-info">
+        <h3>Olo Customer Anxiety</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:94%"></div></div>
+        <span class="score-num">47</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Company is known Olo customer. Thoma Bravo acquired Olo for $2B. PE acquisitions = price increases + roadmap shifts within 12-18 months.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>CTO or VP Digital at Olo customers</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Olo case studies (public), BuiltWith detection, press releases. Time-sensitive: 12-month window.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Large installed base. PE acquisition anxiety is real and predictable. Position as "optionality" not "replacement."</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw Olo's Thoma Bravo acquisition closed.<br><br>Not assuming you're unhappy. But PE acquisitions usually mean pricing changes and roadmap shifts within 12-18 months.<br><br>If you're evaluating contingency options, we've built custom order pipelines that aren't dependent on any single vendor.<br><br>Worth a conversation about what optionality looks like?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">BuiltWith</span>
+        <span class="tool-tag">Olo case studies</span>
+        <span class="tool-tag">Clay</span>
+    </div>
+</div>
+</div>
+
+<!-- S4 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">4</div>
+    <div class="play-info">
+        <h3>The 100-Day Window</h3>
+        <div class="tags"><span class="tag tag-pe">PE</span><span class="tag tag-timing">Timing</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:92%"></div></div>
+        <span class="score-num">46</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>PE acquisition announcement. Days 30-60 = vendor shortlist built. After day 90 = locked. Recent: Dave's Hot Chicken/Roark, Jersey Mike's/Blackstone.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p><strong>Primary:</strong> New CTO at portfolio company<br><strong>Secondary:</strong> PE operating partner (separate angle)</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>PitchBook alerts for PE deals. Within 48 hours: identify operating partner + tech leadership.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Greenfield opportunity. Budget allocated. Miss day 60 and you're out.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—congrats on the <var>{{pe_firm}}</var> deal.<br><br>Based on their typical playbook, you're staring at a tech stack that doesn't match their timeline expectations.<br><br>We've helped 4 PE-backed QSR companies navigate this. Built a framework for what matters in months 2-4.<br><br>Worth 20 min before you lock in your vendor stack?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">PitchBook</span>
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">CRM sequencing</span>
+    </div>
+</div>
+</div>
+
+<!-- S5 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">5</div>
+    <div class="play-info">
+        <h3>Digital Order Mix Gap</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:92%"></div></div>
+        <span class="score-num">46</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Public QSR discloses digital mix below category leader. Chipotle: 35%+. Domino's: 80%+. If competitor is at 15%, they're bleeding margin.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p><strong>Primary:</strong> CFO (margin pressure)<br><strong>Secondary:</strong> CTO, CDO</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>SEC filings (10-Q/10-K), earnings transcripts. Search: "digital mix," "online order percentage." AlphaSense, Seeking Alpha.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Quantifiable gap CFOs care about. Digital = higher AOV, lower labor cost. Reach out 1-2 weeks post-earnings.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—caught <var>{{company}}</var>'s Q3 call. 18% digital mix stood out.<br><br><var>{{competitor}}</var> is at 35%. That's a margin gap. Digital orders = higher AOV, lower labor cost per transaction.<br><br>We helped a QSR client go from 12% to 48% digital in 18 months. The unlock was the order pipeline, not the app.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">AlphaSense</span>
+        <span class="tool-tag">Seeking Alpha</span>
+        <span class="tool-tag">SEC EDGAR</span>
+    </div>
+</div>
+</div>
+
+<!-- S6 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">6</div>
+    <div class="play-info">
+        <h3>Drive-Thru Laggard Play</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:90%"></div></div>
+        <span class="score-num">45</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Brand in bottom quartile of QSR Magazine annual drive-thru study. Chick-fil-A: 7:06/car. 2025 data: Popeyes (6:50), Raising Cane's (6:23) slowest.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>VP Operations, CTO, or CDO at lagging brand</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>QSR Magazine / Intouch Insight Annual Drive-Thru Study. Published every October. Ranks 10+ chains on speed, accuracy, satisfaction.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Drive-thru speed is #1 QSR ops KPI. When your brand gets publicly ranked as slow, internal pressure is immense. Reach out 2-4 weeks after study drops.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw the QSR Magazine drive-thru study dropped.<br><br><var>{{company}}</var>'s 6+ minute average is getting attention.<br><br>We helped a QSR client cut 90 seconds off drive-thru time through order pipeline optimization—not hardware, better data flow.<br><br>Worth 20 min to compare notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">QSR Magazine</span>
+        <span class="tool-tag">LinkedIn Sales Nav</span>
+        <span class="tool-tag">Clay</span>
+    </div>
+</div>
+</div>
+
+<!-- S7 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">7</div>
+    <div class="play-info">
+        <h3>Expansion Scaling Signal</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:90%"></div></div>
+        <span class="score-num">45</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Major expansion: 20+ new locations, new markets, location portfolio acquisition. 50→150 locations breaks everything.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p><strong>Primary:</strong> CTO/CIO<br><strong>Secondary:</strong> VP Operations</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Google Alerts, NRN, QSR Magazine, press releases. Calculate growth delta.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Growth breaks things. Manual processes, single-point infrastructure don't survive the jump. Offer checklist of what breaks at their new scale.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—congrats on the expansion. <var>{{new_count}}</var> locations is a different game.<br><br>Tech that breaks first: store-level data aggregation, inventory sync, anything relying on tribal knowledge.<br><br>We helped <var>{{similar}}</var> through this exact transition. Built a checklist of what to shore up before growth hits.<br><br>Want me to send it?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Google Alerts</span>
+        <span class="tool-tag">NRN</span>
+        <span class="tool-tag">QSR Magazine</span>
+    </div>
+</div>
+</div>
+
+<!-- S8 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">8</div>
+    <div class="play-info">
+        <h3>Failed Implementation Rescue</h3>
+        <div class="tags"><span class="tag tag-rescue">Rescue</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:90%"></div></div>
+        <span class="score-num">45</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Tech leadership departure 12-18 months after initiative announcement. Job postings for roles original project should've filled. "Pivot" news.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>New CTO or executive who inherited the mess</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Track initiative announcements, set 12/18-month reminders. LinkedIn for departures. Pattern recognition.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Urgent need + available budget (already allocated). They need someone who's NOT the firm that failed them. NEVER trash the previous vendor.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw the news about <var>{{initiative}}</var>.<br><br>These situations are brutal. We've rescued 3 similar projects—same pattern: great strategy, rough implementation handoff.<br><br>Not here to pile on. But we built a triage framework for what's salvageable vs. what needs restart.<br><br>Worth a conversation?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Google Alerts</span>
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">Calendar tracking</span>
+    </div>
+</div>
+</div>
+
+<!-- S9 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">9</div>
+    <div class="play-info">
+        <h3>New CTO Honeymoon</h3>
+        <div class="tags"><span class="tag tag-timing">Timing</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:88%"></div></div>
+        <span class="score-num">44</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>New CTO/VP Digital hired. 90-day window to blame predecessor. After that, they own the problems.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>New tech leader, within 30 days of start. Research their background: what did they build at previous company?</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>LinkedIn Sales Navigator job change alerts. Research their previous company projects.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>New leaders have budget and mandate. Reference THEIR background, not generic "congrats." After 90 days they've formed opinions.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw you joined <var>{{company}}</var> from <var>{{previous}}</var>.<br><br>The <var>{{project}}</var> you shipped there is exactly what <var>{{company}}</var> needs. Based on their tech stack, you've got cleanup ahead.<br><br>We specialize in this handoff—PE-backed, legacy systems, tight timelines.<br><br>Worth comparing notes on what usually breaks first?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">LinkedIn Sales Navigator</span>
+        <span class="tool-tag">Clay</span>
+        <span class="tool-tag">Manual research</span>
+    </div>
+</div>
+</div>
+
+<!-- S10 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">10</div>
+    <div class="play-info">
+        <h3>Champion Reactivation</h3>
+        <div class="tags"><span class="tag tag-relationship">Relationship</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:88%"></div></div>
+        <span class="score-num">44</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Past client champion changes jobs to target ICP account. They already trust you. Trust transfers companies.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>The champion at their new company, within 30 days of job change</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>CRM (tag all past champions), LinkedIn job change alerts</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Warmest possible leads. Highest close rate. They want to look smart by bringing in partners they trust.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw you landed at <var>{{new_company}}</var>. Congrats.<br><br>Still remember the <var>{{project}}</var> we shipped at <var>{{old_company}}</var>. That was a good one.<br><br>Based on <var>{{new_company}}</var>'s situation, you might be walking into something similar. Happy to compare notes.<br><br>Coffee?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">LinkedIn Sales Navigator</span>
+        <span class="tool-tag">CRM tags</span>
+    </div>
+</div>
+</div>
+
+<!-- S11 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">11</div>
+    <div class="play-info">
+        <h3>AI Drive-Thru Reality Check</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:86%"></div></div>
+        <span class="score-num">43</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Brand announced AI drive-thru pilot 6-12 months ago. Reality: 75% order misunderstandings, 30% wrong items. Problem isn't AI—it's POS integration.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>CTO, VP Technology, VP Operations</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Press monitoring for AI drive-thru announcements. Wendy's FreshAI, Taco Bell Voice AI (600 locations).</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>You're not questioning AI strategy—acknowledging implementation gap everyone knows exists. The CTO launched with high expectations and is dealing with reality.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw <var>{{company}}</var> launched AI drive-thru at <var>{{number}}</var> locations.<br><br>Curious how integration is holding up. Industry data: 75% order misunderstandings, 30% wrong items. Usually it's not the AI—it's the POS/kitchen connection.<br><br>We've been working on exactly this integration layer.<br><br>Worth comparing notes on what's breaking?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Press monitoring</span>
+        <span class="tool-tag">QSR Magazine</span>
+        <span class="tool-tag">Tech announcements</span>
+    </div>
+</div>
+</div>
+
+<!-- S12 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">12</div>
+    <div class="play-info">
+        <h3>App Store Decay Signal</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:86%"></div></div>
+        <span class="score-num">43</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>App rating dropped 0.5+ stars in 6 months. Reviews: "order not ready," "payment failed," "loyalty points disappeared." CTO is getting escalations.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>VP Digital, Head of Mobile, CTO</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>App Annie, Sensor Tower, AppFollow for trends. Manual App Store/Play Store review scanning.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Why S-Tier</h4>
+            <p>Public, quantifiable signal. Don't pile on—frame as "I've seen this pattern and know what fixes it." Usually backend sync, not app code.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—noticed <var>{{company}}</var>'s app dropped from 4.2 to 3.4 stars recently.<br><br>Reviews are telling: "orders not ready," "payment failing." Classic backend sync symptoms.<br><br>We fixed this for a QSR client—400% order increase after rebuilding order pipeline. The app was fine; backend was the problem.<br><br>Worth a conversation?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">App Annie</span>
+        <span class="tool-tag">Sensor Tower</span>
+        <span class="tool-tag">Manual monitoring</span>
+    </div>
+</div>
+</div>
+
+</div>
+</div>
+
+<!-- A-TIER -->
+<div class="tier-section tier-a">
+<div class="tier-header" onclick="toggleTier(this)">
+    <h2><span class="tier-badge">A-TIER</span> Strong Plays (Score 35-42)</h2>
+    <span class="arrow">▼</span>
+</div>
+<div class="tier-content">
+
+<!-- A1 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">13</div>
+    <div class="play-info">
+        <h3>Roll-Up Integration Nightmare</h3>
+        <div class="tags"><span class="tag tag-pe">PE</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:84%"></div></div>
+        <span class="score-num">42</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>3+ tuck-in acquisitions in 18 months at PE-backed platform company. Each runs different POS, loyalty, ERP. Nothing talks.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>PitchBook tracks acquisitions. By acquisition #3, tech team is drowning.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—<var>{{company}}</var> closed 4 deals in 18 months. Impressive velocity.<br><br>But integration is probably eating your roadmap. Every tuck-in brings its own POS, loyalty, way of doing things.<br><br>We built integration playbooks for exactly this. The trick is knowing what to standardize vs. leave alone.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">PitchBook</span>
+        <span class="tool-tag">Manual research</span>
+    </div>
+</div>
+</div>
+
+<!-- A2 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">14</div>
+    <div class="play-info">
+        <h3>Loyalty Program Announcement</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span><span class="tag tag-qsr">QSR</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:82%"></div></div>
+        <span class="score-num">41</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Press release: new loyalty program, rewards revamp, "customer experience transformation." They're 3-6 months from major tech investment.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Google Alerts, NRN, industry press. Reach out within 1 week of announcement—before RFP.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw the announcement about <var>{{company}}</var>'s new loyalty program.<br><br>The hard part is the integration layer—making it work with POS, CRM, order management without rebuilding everything.<br><br>We've done this for <var>{{similar}}</var>. Happy to share what moved the needle.<br><br>Worth 20 min?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Google Alerts</span>
+        <span class="tool-tag">NRN</span>
+        <span class="tool-tag">Manual research</span>
+    </div>
+</div>
+</div>
+
+<!-- A3 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">15</div>
+    <div class="play-info">
+        <h3>Job Posting Decoder</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:82%"></div></div>
+        <span class="score-num">41</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Multiple job postings: POS engineer, data engineer, mobile dev. "Senior POS Engineer" = POS modernization. Multiple roles in same area = major initiative.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>LinkedIn, Indeed, company career pages. Score: seniority, quantity, "greenfield" language.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—noticed <var>{{company}}</var> hiring for <var>{{role_1}}</var>, <var>{{role_2}}</var>, <var>{{role_3}}</var>.<br><br>Looks like a serious push on <var>{{area}}</var>. But hiring takes 4-6 months.<br><br>We help companies get started while building the team—then hand off once they're ramped.<br><br>Worth a conversation about accelerating timeline?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Clay</span>
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">Indeed</span>
+    </div>
+</div>
+</div>
+
+<!-- A4 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">16</div>
+    <div class="play-info">
+        <h3>Kiosk Rollout Pain</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:80%"></div></div>
+        <span class="score-num">40</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Brand announced kiosk rollout 12-18 months ago. 80% of customers report kiosk problems. These aren't hardware problems—they're integration problems.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Press releases for rollout announcements. Set 12-18 month reminders. Social/review monitoring for complaints.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw <var>{{company}}</var> rolled out kiosks across <var>{{number}}</var> locations.<br><br>Curious how integration is holding up. The pattern: hardware works, but connection between kiosk, POS, KDS, inventory breaks under load.<br><br>We've diagnosed these issues. Usually middleware, not vendor problem.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Press monitoring</span>
+        <span class="tool-tag">Social listening</span>
+        <span class="tool-tag">Review monitoring</span>
+    </div>
+</div>
+</div>
+
+<!-- A5 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">17</div>
+    <div class="play-info">
+        <h3>Celebrity Partnership Tech Load</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:80%"></div></div>
+        <span class="score-num">40</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Celebrity partnership announced (Travis Scott x McDonald's style). 2-4 weeks before launch. Traffic spikes 5-10x. App crashes = PR nightmare.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Entertainment/food news, social media alerts, brand PR. Reach out BEFORE launch.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—congrats on the <var>{{celebrity}}</var> partnership. That's going to drive serious traffic.<br><br>Quick question: has anyone stress-tested ordering infrastructure for the spike? These partnerships often 5-10x normal volume.<br><br>We've helped QSRs prepare—load testing, pipeline optimization, real-time monitoring.<br><br>Worth a quick conversation before launch?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Entertainment news</span>
+        <span class="tool-tag">Social alerts</span>
+        <span class="tool-tag">Brand PR</span>
+    </div>
+</div>
+</div>
+
+<!-- A6 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">18</div>
+    <div class="play-info">
+        <h3>Value Menu Margin Squeeze</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:78%"></div></div>
+        <span class="score-num">39</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Value menu launch ($5 meal deals). Margins compressed + volume spikes. They NEED operational efficiency tech to survive.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>QSR Magazine, press monitoring, earnings calls. Within 4 weeks of announcement.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw <var>{{company}}</var>'s new value menu launch.<br><br>Challenge: compressing margin at exactly the moment volume spikes. Every inefficiency is magnified.<br><br>We've helped QSRs offset compression through tech efficiency—automating order flow, reducing ticket times, optimizing labor.<br><br>Worth a conversation about where tech can recover margin?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">QSR Magazine</span>
+        <span class="tool-tag">Press monitoring</span>
+        <span class="tool-tag">Earnings calls</span>
+    </div>
+</div>
+</div>
+
+<!-- A7 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">19</div>
+    <div class="play-info">
+        <h3>Labor Arbitrage Play</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:78%"></div></div>
+        <span class="score-num">39</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>QSR with significant CA, NY, WA presence. CA fast food: $20.50/hr. Automation ROI is dramatically higher in high-wage states.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>State DOL websites, Fast Food Accountability Act (CA AB 1228). Brand location data from websites.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—quick math for <var>{{company}}</var>'s California locations.<br><br>At $20.50/hr, automation ROI changed dramatically. A kiosk replacing 20 labor hours/week saves ~$21K/year per location. Multiply by your CA footprint.<br><br>We help QSRs prioritize automation where math is most compelling—not "everywhere" but by geography.<br><br>Worth a conversation?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">State labor data</span>
+        <span class="tool-tag">Brand locations</span>
+        <span class="tool-tag">Clay</span>
+    </div>
+</div>
+</div>
+
+<!-- A8 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">20</div>
+    <div class="play-info">
+        <h3>Multi-Unit Franchisee Play</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-pe">PE</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:76%"></div></div>
+        <span class="score-num">38</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Large multi-unit franchisee (50+ locations). Sizzling Platter (400+ Little Caesars) just sold to Bain. These are enterprise buyers in franchise wrapper.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Franchise Times "Restaurant 200", NRN largest franchisee lists, PE deal announcements.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—congrats on the <var>{{pe_firm}}</var> deal.<br><br>Running 400+ locations is enterprise tech wrapped in franchise structure. Corporate systems only get you so far.<br><br>We work with operators at your scale on the layer you control—reporting, analytics, labor optimization.<br><br>Worth a conversation about where you have flexibility?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Franchise Times</span>
+        <span class="tool-tag">NRN</span>
+        <span class="tool-tag">PitchBook</span>
+    </div>
+</div>
+</div>
+
+<!-- A9 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">21</div>
+    <div class="play-info">
+        <h3>Website Visitor Deanonymization</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:76%"></div></div>
+        <span class="score-num">38</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Company visits stablekernel.com. Intent signal—they're researching you.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Clearbit Reveal or RB2B (30-40% match rate). Integrate with Clay for enrichment. Score by ICP fit.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—noticed someone from <var>{{company}}</var> was checking out our QSR work.<br><br>Curious what prompted the research. We've helped brands like <var>{{similar}}</var> with similar challenges.<br><br>Want me to send the full case study?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Clearbit Reveal</span>
+        <span class="tool-tag">RB2B</span>
+        <span class="tool-tag">Clay</span>
+    </div>
+</div>
+</div>
+
+<!-- A10 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">22</div>
+    <div class="play-info">
+        <h3>Pre-Conference Warm-Up</h3>
+        <div class="tags"><span class="tag tag-channel">Channel</span><span class="tag tag-qsr">QSR</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:74%"></div></div>
+        <span class="score-num">37</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Target is speaking/exhibiting at NRA Show, MURTEC, FSTEC, Shoptalk. Speaker/exhibitor lists ARE public.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Conference websites publish speaker/exhibitor lists (NOT attendee lists). Pull 6 weeks before. Enrich with Clay.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw you're speaking at MURTEC on <var>{{topic}}</var>.<br><br>Your point about <var>{{angle}}</var> resonates with what we're seeing across QSR tech teams.<br><br>We'll be there too. Would love to grab 20 minutes. I have data on <var>{{relevant}}</var> that might help your roadmap.<br><br>Does <var>{{day}}</var> morning work?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Conference sites</span>
+        <span class="tool-tag">Clay</span>
+        <span class="tool-tag">Calendly</span>
+    </div>
+</div>
+</div>
+
+<!-- A11 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">23</div>
+    <div class="play-info">
+        <h3>Industry News Triggers</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span><span class="tag tag-qsr">QSR</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:74%"></div></div>
+        <span class="score-num">37</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Major industry news: FDA traceability requirements, POS security breaches, delivery fee changes, labor regulations.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Google Alerts + Clay news monitoring on industry keywords. News creates urgency you didn't manufacture.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw the new FDA digital traceability requirements.<br><br>This affects every QSR with multi-supplier food chains. The compliance timeline is aggressive.<br><br>We helped Kimberly-Clark solve exactly this—75% complaint reduction through better traceability infrastructure.<br><br>Worth a conversation about your compliance roadmap?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Google Alerts</span>
+        <span class="tool-tag">Clay news</span>
+        <span class="tool-tag">Industry press</span>
+    </div>
+</div>
+</div>
+
+<!-- A12: Operating Partner Network -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">24</div>
+    <div class="play-info">
+        <h3>Operating Partner Network</h3>
+        <div class="tags"><span class="tag tag-relationship">Relationship</span><span class="tag tag-pe">PE</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:72%"></div></div>
+        <span class="score-num">36</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>None. Proactive relationship building with PE technology operating partners. They recommend vendors to portfolio companies.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Execution</h4>
+            <p>Map operating partners at 50 target PE firms. Find shared connections. Offer to present at portfolio summits. Build reputation as someone who understands PE timelines.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—been working with several PE-backed QSR companies on tech transformations.<br><br>The pattern: PE timelines don't match legacy system realities. We've helped bridge that gap for portfolio companies at <var>{{other_pe_firm}}</var>.<br><br>Would be valuable to compare notes on what you're seeing across your portfolio.<br><br>Worth 20 minutes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">LinkedIn Sales Navigator</span>
+        <span class="tool-tag">PitchBook</span>
+        <span class="tool-tag">Manual networking</span>
+    </div>
+</div>
+</div>
+
+<!-- A13 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">25</div>
+    <div class="play-info">
+        <h3>Glassdoor Pain Mining</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:70%"></div></div>
+        <span class="score-num">35</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Engineering reviews mention: legacy tech, tech debt, no roadmap, leadership churn. "Outdated systems" + "no investment" = buying signal.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Glassdoor (scrapeable via Clay). Filter for engineering/tech roles. Look for patterns.</p>
+        </div>
+    </div>
+    <div class="warning-box">
+        <strong>Critical:</strong> NEVER mention Glassdoor. NEVER quote reviews. Use insights to inform angle, lead with industry knowledge.
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—been researching QSR tech teams for a benchmark report.<br><br><var>{{company}}</var>'s growth is impressive, but scaling engineering through that growth usually surfaces infrastructure challenges.<br><br>Curious if you're hitting the wall most companies hit around the <var>{{count}}</var>-engineer mark.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Clay</span>
+        <span class="tool-tag">Glassdoor</span>
+        <span class="tool-tag">Manual analysis</span>
+    </div>
+</div>
+</div>
+
+<!-- A14 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">26</div>
+    <div class="play-info">
+        <h3>Due Diligence Intercept</h3>
+        <div class="tags"><span class="tag tag-relationship">Relationship</span><span class="tag tag-channel">Channel</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill high" style="width:70%"></div></div>
+        <span class="score-num">35</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>None. Channel development with tech due diligence firms. They see deals before anyone else and recommend implementation partners.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>Principals/partners at: Bain tech practice, McKinsey digital, BCG tech, specialized DD boutiques.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—we work with PE-backed companies post-close on tech implementation.<br><br>Happy to be a resource during your DD work—candid views on vendor choices, implementation timelines, what's realistic.<br><br>No strings. Just useful to have someone who's seen these implementations firsthand.<br><br>Worth a quick call?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Manual networking</span>
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">CRM</span>
+    </div>
+</div>
+</div>
+
+</div>
+</div>
+
+<!-- B-TIER -->
+<div class="tier-section tier-b">
+<div class="tier-header" onclick="toggleTier(this)">
+    <h2><span class="tier-badge">B-TIER</span> Situational Plays (Score 28-34)</h2>
+    <span class="arrow">▼</span>
+</div>
+<div class="tier-content">
+
+<!-- B1 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">27</div>
+    <div class="play-info">
+        <h3>Earnings Call Commitment</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:68%"></div></div>
+        <span class="score-num">34</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>CEO tells Wall Street about $50M digital investment. Public commitment = internal pressure.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Limitation</h4>
+            <p><strong>PUBLIC COMPANIES ONLY.</strong> In QSR: ~15% of chains (McDonald's, Chipotle, Starbucks, Darden, Yum). Most targets are PE-backed.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—caught <var>{{ceo}}</var>'s Q3 call about the $<var>{{amount}}</var> digital investment.<br><br>The "unified experience by end of next year" timeline is aggressive.<br><br>We helped <var>{{similar}}</var> hit a similar timeline. The secret was what we didn't build.<br><br>Worth 20 min?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">AlphaSense</span>
+        <span class="tool-tag">Seeking Alpha</span>
+        <span class="tool-tag">SEC filings</span>
+    </div>
+</div>
+</div>
+
+<!-- B2 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">28</div>
+    <div class="play-info">
+        <h3>Big Consultancy Fatigue</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:66%"></div></div>
+        <span class="score-num">33</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Company working with Accenture/Deloitte 12+ months with no visible shipping. They got decks, not software.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Reality</h4>
+            <p><strong>Hard to systematize.</strong> Requires detective work: consultancy case studies, press releases, LinkedIn stalking. Best used opportunistically.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—sounds like <var>{{company}}</var> has been working on <var>{{initiative}}</var> for a while.<br><br>Not here to trash your current partners. Big consultancies are great at what they do.<br><br>But if you need people who ship code instead of decks, that's what we do.<br><br>Worth a conversation about what's stuck?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">Manual research</span>
+    </div>
+</div>
+</div>
+
+<!-- B3 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">29</div>
+    <div class="play-info">
+        <h3>Contract Renewal Window</h3>
+        <div class="tags"><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:64%"></div></div>
+        <span class="score-num">32</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Vendor relationship approaching renewal. 60-90 days before = evaluation window.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Reality</h4>
+            <p><strong>Contract dates almost never public.</strong> Estimating from partnership announcements + assuming 2-3 year terms. Educated guessing.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—based on when <var>{{company}}</var> announced the <var>{{vendor}}</var> partnership, you're probably approaching renewal.<br><br>Not assuming you're unhappy. But if evaluating alternatives, we have a build vs. buy vs. partner framework.<br><br>Want me to send it?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">CRM</span>
+        <span class="tool-tag">Press archives</span>
+    </div>
+</div>
+</div>
+
+<!-- B4 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">30</div>
+    <div class="play-info">
+        <h3>Pre-IPO Tech Cleanup</h3>
+        <div class="tags"><span class="tag tag-pe">PE</span><span class="tag tag-qsr">QSR</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:64%"></div></div>
+        <span class="score-num">32</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>IPO rumors, S-1 prep, "going public in X years" statements. Inspire Brands IPO explored. Dave's Hot Chicken wants to IPO in ~3 years.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Target</h4>
+            <p>CTO (tech readiness), CFO (audit/controls), COO (scalability). 18-24 months pre-IPO.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw reports about <var>{{company}}</var>'s IPO timeline.<br><br>Tech due diligence for going public is intense. Auditors want: system docs, DR plans, scalability projections, security posture.<br><br>We've helped PE-backed companies get tech stack IPO-ready—not just working but audit-ready.<br><br>Worth a conversation?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Bloomberg</span>
+        <span class="tool-tag">Reuters</span>
+        <span class="tool-tag">SEC EDGAR</span>
+    </div>
+</div>
+</div>
+
+<!-- B5 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">31</div>
+    <div class="play-info">
+        <h3>Menu Simplification Signal</h3>
+        <div class="tags"><span class="tag tag-qsr">QSR</span><span class="tag tag-signal">Signal</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:62%"></div></div>
+        <span class="score-num">31</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Menu simplification announcement (fewer SKUs). Cascades to POS, KDS, inventory, training, mobile app. Tech project disguised as menu project.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Data Source</h4>
+            <p>Google Alerts, NRN, QSR Magazine. Within 2 weeks of announcement.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—saw the news about <var>{{company}}</var>'s menu simplification.<br><br>Smart move. Hidden challenge: every menu change cascades to POS, KDS, inventory, training, mobile app across hundreds of locations.<br><br>We've helped QSRs execute these transitions smoothly.<br><br>Worth comparing notes?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Google Alerts</span>
+        <span class="tool-tag">NRN</span>
+        <span class="tool-tag">QSR Magazine</span>
+    </div>
+</div>
+</div>
+
+<!-- B6 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">32</div>
+    <div class="play-info">
+        <h3>Client Advisory Board</h3>
+        <div class="tags"><span class="tag tag-relationship">Relationship</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:60%"></div></div>
+        <span class="score-num">30</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>None. Referral infrastructure. Systematize getting intros from current/past clients.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Execution</h4>
+            <p>8-12 well-connected clients. Quarterly board meetings. Give value: early methodology access, peer networking. Ask: "Who in your network is dealing with [challenge]?"</p>
+        </div>
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Calendar</span>
+        <span class="tool-tag">CRM</span>
+    </div>
+</div>
+</div>
+
+<!-- B7 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">33</div>
+    <div class="play-info">
+        <h3>Deep Research Brief</h3>
+        <div class="tags"><span class="tag tag-relationship">Relationship</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:60%"></div></div>
+        <span class="score-num">30</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>None. Proactive for top 20 accounts. 2 hours research per account. Produce something so good they'd pay for it.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Execution</h4>
+            <p>2-page brief: strategic challenges, tech landscape, 2-3 recommendations. Send with personalized Loom walkthrough. Follow up in 1 week.</p>
+        </div>
+    </div>
+    <div class="email-box">
+        <var>{{first_name}}</var>—spent time researching <var>{{company}}</var>'s digital landscape.<br><br>Put together a brief: tech stack, competitive pressure from <var>{{competitor}}</var>, where I see biggest leverage.<br><br>Genuinely useful regardless of whether we work together. Recorded a 5-min walkthrough.<br><br>Worth a look?
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Manual research</span>
+        <span class="tool-tag">Loom</span>
+        <span class="tool-tag">Google Docs</span>
+    </div>
+</div>
+</div>
+
+<!-- B8 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">34</div>
+    <div class="play-info">
+        <h3>Multi-Stakeholder Campaign</h3>
+        <div class="tags"><span class="tag tag-channel">Channel</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:58%"></div></div>
+        <span class="score-num">29</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Priority account in active eval. CTO cares about architecture. CFO cares about ROI. PE partner cares about timeline.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Execution</h4>
+            <p>Map decision unit. Persona-specific messaging. Coordinate timing. Reference same initiative, frame differently.</p>
+        </div>
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">LinkedIn</span>
+        <span class="tool-tag">CRM</span>
+    </div>
+</div>
+</div>
+
+<!-- B9 -->
+<div class="play-card" onclick="togglePlay(this)">
+<div class="play-summary">
+    <div class="play-rank">35</div>
+    <div class="play-info">
+        <h3>Inbound Qualification Engine</h3>
+        <div class="tags"><span class="tag tag-channel">Channel</span></div>
+    </div>
+    <div class="play-score">
+        <div class="score-bar"><div class="score-fill med" style="width:56%"></div></div>
+        <span class="score-num">28</span>
+    </div>
+    <div class="play-expand">▼</div>
+</div>
+<div class="play-details">
+    <div class="detail-grid">
+        <div class="detail-box">
+            <h4>Signal</h4>
+            <p>Inbound lead (form fill, demo request). Operations play—qualify and route properly.</p>
+        </div>
+        <div class="detail-box">
+            <h4>Execution</h4>
+            <p>Clay enriches on form submit. AI scores ICP fit. Strong Fit → AE notification + Calendly immediately. Possible Fit → SDR queue 24hr. Not Fit → nurture.</p>
+        </div>
+    </div>
+    <div class="tools-list">
+        <span class="tool-tag">Clay</span>
+        <span class="tool-tag">n8n/Zapier</span>
+        <span class="tool-tag">CRM</span>
+    </div>
+</div>
+</div>
+
+</div>
+</div>
+
+</div>
+
+<footer style="text-align: center; padding: 30px; color: #64748b; font-size: 0.85rem;">
+    <p>Stable Kernel Master GTM Playbook | December 2025</p>
+    <p>35 Executable Plays | All Data Sources Verified</p>
+</footer>
+
+<script>
+function toggleTier(header) {
+    header.parentElement.classList.toggle('open');
+}
+function togglePlay(card) {
+    event.stopPropagation();
+    card.classList.toggle('open');
+}
+</script>
+</body>
+</html>
